@@ -94,6 +94,7 @@ function create() {
     backgroundColor: '#00000000',
     frame: false,
     thickFrame: false, // Windows가 위쪽에 하얀 제목 줄을 그리지 않게
+    focusable: false, // 눌러도 활성 창이 되지 않음 → 제목 줄이 다시 안 그려지고 다른 창 포커스도 안 뺏음
     roundedCorners: false,
     resizable: false,
     maximizable: false,
