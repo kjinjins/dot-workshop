@@ -188,7 +188,7 @@ ipcMain.on('menu', () => {
     } },
     { type: 'separator' },
     { label: '위젯 끄기', click: () => app.quit() },
-  ]).popup({ window: win })
+  ]).popup({ window: win, callback: () => refreshWidget() })
 })
 
 // ── 가게 창 ──
@@ -218,7 +218,23 @@ function openShop(tab) {
     shop.show()
     shop.focus()
   })
-  shop.on('closed', () => (shop = null))
+  shop.on('closed', () => {
+    shop = null
+    refreshWidget()
+  })
+}
+
+// 가게 창이 닫힐 때 Windows가 위젯 위쪽에 하얀 줄을 남기는 일이 있어, 위젯을 한 번 숨겼다 다시 보여 깨끗이 다시 그린다
+function refreshWidget() {
+  if (!win || win.isDestroyed()) return
+  setTimeout(() => {
+    win.hide()
+    setTimeout(() => {
+      win.showInactive()
+      win.setAlwaysOnTop(config.onTop)
+      win.webContents.invalidate()
+    }, 60)
+  }, 120)
 }
 
 function changed(equipChanged) {

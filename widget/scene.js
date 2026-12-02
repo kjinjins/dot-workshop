@@ -1,8 +1,8 @@
 // 바탕화면 위젯 장면 (배경 없음). SCENE.build(장착) → { working, idle: {동작: svg} }
 // 일하는 모습 4가지:
 //   carry  상자 나르기: 상자 3개가 벨트를 돌고, 왼쪽 끝에서 톡 떨어지면 클로드가 들어서 다시 얹는다
-//   papers 서류 제출: 써서 분쇄기에 넣으면 갈린 종이가 관을 타고 책상으로 돌아온다
-//   water  물 길어 나르기: 탱크를 채우면 수도꼭지로 새서 관을 타고 우물로 돌아간다
+//   papers 서류 제출: 세 장 써서 내면 책상 더미가 줄고, 분쇄기가 관으로 우르르 돌려보내 다시 채워진다
+//   domino 도미노: 클로드가 세우며 가면 고양이가 뒤따라오며 쓰러뜨리고, 클로드는 주우며 돌아간다
 //   boulder 바위 밀기: 언덕 꼭대기까지 밀면 굴러 내려와 깔린다
 // 놀 때: renderer.js가 동작(메롱·손가락질·두드리기·하품·졸기·만세)을 골라 보여 준다.
 ;(function () {
@@ -245,86 +245,129 @@
   const propW = i => P.items[i][0].length
   const headY = h => GROUND - S.CARRY[0].length + 10 - h // 머리 위 물건 윗줄
 
-  // ── 서류 제출: 써서 내면 분쇄기가 갈아서 관으로 책상에 돌려보낸다 ──
+  // ── 서류 제출: 세 장 연달아 써서 내면 책상 더미가 줄고, 분쇄기가 모았다가 관으로 우르르 돌려보내 다시 채워진다 ──
+  const DESK = () => P.items[3].slice(8) // 책상 그림에서 원래 종이 더미는 빼고 책상만
+  function sheetStack(x, top, count, L, events) {
+    // events: [[초, +1/-1], ...]  count: 0초 때 장수
+    let s = ''
+    const MAX = 6
+    for (let k = 0; k < MAX; k++) {
+      const spans = []
+      let c = count
+      let on = c > k ? 0 : null
+      for (const [t, d] of events) {
+        c += d
+        if (c > k && on === null) on = t
+        if (c <= k && on !== null) {
+          spans.push([on, t])
+          on = null
+        }
+      }
+      if (on !== null) spans.push([on, L])
+      if (!spans.length) continue
+      const y = top - (k + 1) * 2
+      const sheet = `<rect x="${x}" y="${y}" width="11" height="2" fill="#F4F1E8"/><rect x="${x + 1}" y="${y + 1}" width="9" height="1" fill="#B9B3A6"/>`
+      s += vis(L, spans, sheet)
+    }
+    return s
+  }
   function papersWorking(c) {
-    const L = 7
+    const TRIP = 5
+    const LOOP = TRIP * 3
+    const desk = DESK()
+    const dh = desk.length
     const deskX = 2
+    const deskTop = GROUND - dh
     const shredX = 96
     const shredY = GROUND - propH(4)
-    const typeX = deskX + propW(3) - 2
+    const typeX = deskX + desk[0].length - 2
     const from = typeX
     const to = shredX - 22
     const paper = P.items[5]
     const ph = paper.length
-    // 되돌아오는 관: 분쇄기 위 → 천장 → 책상 위
     const tubeTop = 3
     const tx1 = shredX + 8
-    const tx0 = deskX + 9
-    const deskTop = GROUND - propH(3)
-    const tube = `M${tx1} ${shredY} V${tubeTop} H${tx0} V${deskTop - 4}`
+    const tx0 = deskX + 13
+    const tube = `M${tx1} ${shredY} V${tubeTop} H${tx0} V${deskTop - 12}`
     let inner = floor() + decorSvg(c)
     inner += `<path d="${tube}" fill="none" stroke="#4A5058" stroke-width="5" stroke-linejoin="round"/>`
     inner += `<path d="${tube}" fill="none" stroke="#8FA3B5" stroke-width="3" stroke-linejoin="round" opacity=".55"/>`
-    inner += prop(3, deskX, deskTop)
-    // 분쇄기 (갈 때 덜덜)
-    inner += `<style>.shk{animation:shk ${L}s steps(1) infinite}@keyframes shk{0%,54%{transform:none}55%{transform:translate(1px,0)}57%{transform:translate(-1px,0)}59%{transform:translate(1px,0)}61%{transform:translate(-1px,0)}63%,100%{transform:none}}</style>`
-    inner += `<g class="shk">${prop(4, shredX, shredY)}</g>`
-    // 갈린 종이 조각이 아래로 팔랑
-    for (let k = 0; k < 3; k++) {
-      inner += vis(L, [[3.9 + k * 0.15, 4.8 + k * 0.15]], mov(L, [[0, shredX + 4 + k * 4, GROUND - 6], [3.9 + k * 0.15, shredX + 4 + k * 4, GROUND - 6], [4.8 + k * 0.15, shredX + 2 + k * 5, GROUND - 2], [L, shredX + 2 + k * 5, GROUND - 2]], '<rect width="1" height="3" fill="#F4F1E8"/>'))
+    inner += pixels(desk, deskX, deskTop, P.pal)
+    // 책상 위 서류 더미: 0.1·5.1·10.1초에 한 장씩 가져가고, 13.4·13.9·14.4초에 돌아옴 → 5장 → 2장 → 5장
+    const takes = [0.1, 5.1, 10.1].map(t => [t, -1])
+    const back = [13.4, 13.9, 14.4]
+    inner += sheetStack(tx0 - 5, deskTop, 5, LOOP, [...takes, ...back.map(t => [t, 1])].sort((x, y) => x[0] - y[0]))
+    // 분쇄기: 넣을 때마다 덜덜, 돌려보낼 때 크게 덜덜
+    const shake = [3.0, 8.0, 13.0, 11.0, 11.5, 12.0]
+    const kfs = ['0%{transform:none}']
+    for (const t of shake.sort((x, y) => x - y)) {
+      const p = v => ((v / LOOP) * 100).toFixed(2)
+      kfs.push(`${p(t)}%{transform:translate(1px,0)}`, `${p(t + 0.12)}%{transform:translate(-1px,0)}`, `${p(t + 0.24)}%{transform:translate(1px,0)}`, `${p(t + 0.36)}%{transform:none}`)
     }
-    // 관을 타고 돌아오는 종이 (작게)
+    kfs.push('100%{transform:none}')
+    inner += `<style>@keyframes shk${uid}{${kfs.join('')}}</style><g style="animation:shk${uid++} ${LOOP}s steps(1) infinite">${prop(4, shredX, shredY)}</g>`
+    // 분쇄기에 쌓인 장수 표시 (빨간 불 옆 작은 눈금)
+    for (let k = 0; k < 3; k++) {
+      inner += vis(LOOP, [[3.1 + k * 5, 11.1 + k * 0.5]], `<rect x="${shredX + 3 + k * 3}" y="${shredY + 5}" width="2" height="2" fill="#FFD54A"/>`)
+    }
+    // 관을 타고 돌아오는 종이 3장
     const mini = '<rect width="4" height="3" fill="#F4F1E8"/><rect x="1" y="1" width="2" height="1" fill="#B9B3A6"/>'
-    inner += vis(L, [[4.4, 6.7]], mov(L, [[0, tx1 - 2, shredY - 2], [4.4, tx1 - 2, shredY - 2], [5.0, tx1 - 2, tubeTop - 1], [6.2, tx0 - 2, tubeTop - 1], [6.7, tx0 - 2, deskTop - 5], [L, tx0 - 2, deskTop - 5]], mini))
+    back.forEach((arrive, k) => {
+      const start = arrive - 2.3
+      inner += vis(LOOP, [[start, arrive]], mov(LOOP, [[0, tx1 - 2, shredY - 2], [start, tx1 - 2, shredY - 2], [start + 0.5, tx1 - 2, tubeTop - 1], [arrive - 0.5, tx0 - 2, tubeTop - 1], [arrive, tx0 - 2, deskTop - 13], [LOOP, tx0 - 2, deskTop - 13]], mini))
+    })
+    // 갈린 종이 조각
+    for (let i = 0; i < 3; i++) {
+      for (let k = 0; k < 2; k++) {
+        const t0 = 3.1 + i * 5 + k * 0.15
+        inner += vis(LOOP, [[t0, t0 + 0.8]], mov(LOOP, [[0, shredX + 5 + k * 5, GROUND - 6], [t0, shredX + 5 + k * 5, GROUND - 6], [t0 + 0.8, shredX + 3 + k * 6, GROUND - 2], [LOOP, shredX + 3 + k * 6, GROUND - 2]], '<rect width="1" height="3" fill="#F4F1E8"/>'))
+      }
+    }
     inner += petSvg(c, true, 44, 70)
-    // 클로드: 타자 → 들고 감 → 넣음 → 돌아옴
+    // 클로드 (5초마다 같은 일 반복)
     const [t1, t2] = A.modes.items
-    inner += vis(L, [[0, 1.4]], skin(c, flipbook([t1, t2], typeX - 6, 0.2, c.modePal), null))
+    inner += vis(TRIP, [[0, 1.0]], skin(c, flipbook([t1, t2], typeX - 6, 0.2, c.modePal), null))
     const carrying = skin(c, flipbook(CARRY_BARE, 0, 0.6, c.body), null) + pixels(paper, 6, headY(ph), P.pal)
-    inner += vis(L, [[1.4, 3.6]], mov(L, [[0, from, 0], [1.4, from, 0], [3.6, to, 0], [L, to, 0]], carrying))
-    inner += vis(L, [[3.6, 3.95]], pixels(S.WALK[0], to, GROUND - S.WALK[0].length, c.body) + mov(L, [[0, to + 6, headY(ph)], [3.6, to + 6, headY(ph)], [3.95, shredX + 4, shredY - ph + 2], [L, shredX + 4, shredY - ph + 2]], pixels(paper, 0, 0, P.pal)))
-    inner += vis(L, [[3.95, 6.8]], mov(L, [[0, to, 0], [3.95, to, 0], [6.8, from, 0], [L, from, 0]], facingLeft(skin(c, flipbook(S.WALK, 0, 0.5, c.body), null))))
-    inner += vis(L, [[6.8, 7]], pixels(S.WALK[0], from, GROUND - S.WALK[0].length, c.body))
+    inner += vis(TRIP, [[1.0, 2.8]], mov(TRIP, [[0, from, 0], [1.0, from, 0], [2.8, to, 0], [TRIP, to, 0]], carrying))
+    inner += vis(TRIP, [[2.8, 3.1]], pixels(S.WALK[0], to, GROUND - S.WALK[0].length, c.body) + mov(TRIP, [[0, to + 6, headY(ph)], [2.8, to + 6, headY(ph)], [3.1, shredX + 4, shredY - ph + 2], [TRIP, shredX + 4, shredY - ph + 2]], pixels(paper, 0, 0, P.pal)))
+    inner += vis(TRIP, [[3.1, 4.8]], mov(TRIP, [[0, to, 0], [3.1, to, 0], [4.8, from, 0], [TRIP, from, 0]], facingLeft(skin(c, flipbook(S.WALK, 0, 0.4, c.body), null))))
+    inner += vis(TRIP, [[4.8, 5]], pixels(S.WALK[0], from, GROUND - S.WALK[0].length, c.body))
     return svg(inner, '', '클로드가 서류를 써서 내는 중')
   }
 
-  // ── 물 길어 나르기: 탱크를 채우면 수도꼭지로 새서 우물로 돌아간다 ──
-  function waterWorking(c) {
-    const L = 7
-    const wellX = 1
-    const tankX = 92
-    const tankY = GROUND - propH(2)
-    const from = wellX + propW(1) - 2
-    const to = tankX - 21
-    const bucket = P.items[0]
-    const bh = bucket.length
+  // ── 도미노: 클로드가 세우며 가면 고양이가 뒤따라오며 툭툭 쓰러뜨린다 ──
+  const DOMINO = ['XXXXX', 'XwwwX', 'XwXwX', 'XwwwX', 'XXXXX', 'XwwwX', 'XwXwX', 'XwwwX', 'XwwwX', 'XXXXX']
+  const DOMINO_PAL = { X: '#2B2B33', w: '#F4F1E8' }
+  function dominoWorking(c) {
+    const L = 12
+    const xs = [16, 27, 38, 49, 60, 71, 82, 93]
+    const walkEnd = 7.0
+    const cxAt = t => ((t - 0.4) / (walkEnd - 0.4)) * 100 // 클로드 위치 (0~100)
+    const catSpeed = 18.8
+    const cat = A.pets.items[1]
+    const cw = cat[0].length
     let inner = floor() + decorSvg(c)
-    // 새는 물이 흘러가는 관: 탱크 꼭지 → 바닥 → 우물
-    const fx = tankX + propW(2) - 2
-    const fy = tankY + 13
-    const pipe = `M${fx} ${fy} V${GROUND - 2} H${wellX + 10} V${GROUND - 8}`
-    inner += `<path d="${pipe}" fill="none" stroke="#4A5058" stroke-width="3"/>`
-    inner += `<path d="${pipe}" fill="none" stroke="#68B7F2" stroke-width="1" stroke-dasharray="2 3" class="flow2"/>`
-    inner += `<style>.flow2{animation:flow2 .5s linear infinite}@keyframes flow2{to{stroke-dashoffset:5}}</style>`
-    inner += prop(1, wellX, GROUND - propH(1))
-    inner += prop(2, tankX, tankY)
-    // 탱크 물 높이: 부으면 확 오르고 천천히 빠짐
-    inner += `<style>.lvl{transform-box:fill-box;transform-origin:50% 100%;animation:lvl ${L}s linear infinite}@keyframes lvl{0%{transform:scaleY(.45)}${((3.5 / L) * 100).toFixed(2)}%{transform:scaleY(.3)}${((3.9 / L) * 100).toFixed(2)}%{transform:scaleY(1)}100%{transform:scaleY(.45)}}</style>`
-    inner += `<rect class="lvl" x="${tankX + 3}" y="${tankY + 4}" width="${propW(2) - 9}" height="9" fill="#56A6EF" opacity=".85"/>`
-    // 쏟아지는 물줄기
-    for (let k = 0; k < 4; k++) {
-      inner += vis(L, [[3.5 + k * 0.08, 3.95 + k * 0.08]], mov(L, [[0, tankX + 4 + k * 2, tankY - 6], [3.5 + k * 0.08, tankX + 4 + k * 2, tankY - 6], [3.95 + k * 0.08, tankX + 6 + k * 2, tankY + 3], [L, tankX + 6 + k * 2, tankY + 3]], '<rect width="1" height="2" fill="#68B7F2"/>'))
-    }
-    inner += petSvg(c, true, 40, 66)
-    // 클로드: 퍼 올림 → 들고 감 → 부음 → 돌아옴
-    const carrying = skin(c, flipbook(CARRY_BARE, 0, 0.6, c.body), null) + pixels(bucket, 4, headY(bh), P.pal)
-    inner += vis(L, [[0, 0.8]], `<g class="bob">${pixels(S.WALK[0], from, GROUND - S.WALK[0].length, c.body)}${pixels(bucket, from + 4, GROUND - bh - 2, P.pal)}</g>`)
-    inner += vis(L, [[0.8, 3.2]], mov(L, [[0, from, 0], [0.8, from, 0], [3.2, to, 0], [L, to, 0]], carrying))
-    inner += vis(L, [[3.2, 3.9]], skin(c, pixels(CARRY_BARE[0], to, GROUND - CARRY_BARE[0].length, c.body), null) +
-      `<g style="transform-box:fill-box;transform-origin:0 100%;transform:rotate(55deg)">${pixels(bucket, to + 14, headY(bh) - 2, P.pal)}</g>`)
-    inner += vis(L, [[3.9, 6.8]], mov(L, [[0, to, 0], [3.9, to, 0], [6.8, from, 0], [L, from, 0]], facingLeft(skin(c, flipbook(S.WALK, 0, 0.5, c.body), null))))
-    inner += vis(L, [[6.8, 7]], pixels(S.WALK[0], from, GROUND - S.WALK[0].length, c.body))
-    return svg(inner, '', '클로드가 물을 길어 나르는 중')
+    xs.forEach(x => {
+      const place = 0.4 + ((x - 14) / 100) * (walkEnd - 0.4)
+      const fall = 2.0 + x / catSpeed
+      const pick = 8.4 + ((100 - x + 6) / 106) * 3.5
+      const n = 'd' + uid++
+      const p = v => ((v / L) * 100).toFixed(2)
+      const rot = `@keyframes ${n}{0%{transform:rotate(0)}${p(fall)}%{transform:rotate(0)}${p(fall + 0.25)}%{transform:rotate(78deg)}${p(fall + 0.33)}%{transform:rotate(70deg)}${p(fall + 0.4)}%{transform:rotate(76deg)}100%{transform:rotate(76deg)}}`
+      inner += vis(L, [[place, pick]], `<style>${rot}</style><g style="transform-box:fill-box;transform-origin:100% 100%;animation:${n} ${L}s linear infinite">${pixels(DOMINO, x, GROUND - DOMINO.length, DOMINO_PAL)}</g>`)
+    })
+    // 고양이: 2초부터 뒤따라옴 → 7.6초에 멈춰 앉음 → 8.4초에 왼쪽으로 도망
+    const catX = t => -cw + (t - 2.0) * catSpeed
+    const catArt = `<g class="bob" style="animation-duration:.3s">${pixels(cat, 0, GROUND - cat.length, A.pets.pal)}</g>`
+    inner += vis(L, [[2.0, 8.4]], mov(L, [[0, -cw - 4, 0], [2.0, -cw, 0], [7.6, catX(7.6), 0], [L, catX(7.6), 0]], catArt))
+    inner += vis(L, [[8.4, 10.2]], mov(L, [[0, catX(7.6), 0], [8.4, catX(7.6), 0], [10.2, -cw - 4, 0], [L, -cw - 4, 0]], `<g transform="translate(${cw},0) scale(-1,1)">${catArt}</g>`))
+    // 클로드: 세우며 오른쪽으로 → 뒤돌아 황당 → 주우며 왼쪽으로
+    inner += vis(L, [[0, 0.4]], pixels(S.WALK[0], 0, GROUND - S.WALK[0].length, c.body))
+    inner += vis(L, [[0.4, walkEnd]], mov(L, [[0, 0, 0], [0.4, 0, 0], [walkEnd, 100, 0], [L, 100, 0]], skin(c, flipbook(S.WALK, 0, 0.5, c.body), null)))
+    inner += vis(L, [[walkEnd, 8.4]], skin(c, flipbook(S.POINT, 96, 0.6, c.body), null))
+    inner += vis(L, [[8.4, L]], mov(L, [[0, 100, 0], [8.4, 100, 0], [L, 0, 0]], facingLeft(skin(c, flipbook(S.WALK, 0, 0.45, c.body), null))))
+    void cxAt
+    return svg(inner, '', '클로드가 도미노를 세우는 중')
   }
 
   // ── 바위 밀기: 언덕 꼭대기까지 밀면 데굴데굴 굴러 내려와 깔린다 ──
@@ -399,8 +442,8 @@
     }
     const props =
       c.mode === 'carry' ? beltSvg(c, false)
-        : c.mode === 'papers' ? prop(3, 2, GROUND - propH(3)) + prop(4, 96, GROUND - propH(4))
-        : c.mode === 'water' ? prop(1, 1, GROUND - propH(1)) + prop(2, 92, GROUND - propH(2))
+        : c.mode === 'papers' ? pixels(DESK(), 2, GROUND - DESK().length, P.pal) + sheetStack(10, GROUND - DESK().length, 5, 1, []) + prop(4, 96, GROUND - propH(4))
+        : c.mode === 'domino' ? [16, 27, 38].map(x => pixels(DOMINO, x, GROUND - DOMINO.length, DOMINO_PAL)).join('')
         : c.mode === 'boulder' ? hillSvg() + pixels(P.items[6], 20, GROUND - propH(6), P.pal) : ''
     const boxes =
       c.mode === 'carry'
@@ -430,7 +473,7 @@
   function build(eq) {
     const c = setup(eq || I.DEFAULT_EQUIP)
     const working =
-      c.mode === 'papers' ? papersWorking(c) : c.mode === 'water' ? waterWorking(c) : c.mode === 'boulder' ? boulderWorking(c) : carryWorking(c)
+      c.mode === 'papers' ? papersWorking(c) : c.mode === 'domino' ? dominoWorking(c) : c.mode === 'boulder' ? boulderWorking(c) : carryWorking(c)
     return { working, idle: idleScenes(c), mode: c.mode }
   }
 
@@ -468,9 +511,9 @@
     } else if (it.kind === 'mode') {
       const k = it.id.split('.')[1]
       const pal = { ...BASE, ...I.COLORS.orange, ...A.modes.pal }
-      const rows = k === 'papers' ? A.modes.items[0] : k === 'water' ? A.props.items[1] : k === 'boulder' ? A.props.items[6] : S.CARRY[0]
+      const rows = k === 'papers' ? A.modes.items[0] : k === 'domino' ? A.pets.items[1] : k === 'boulder' ? A.props.items[6] : S.CARRY[0]
       fit(rows)
-      inner = pixels(rows, 1, 1, k === 'carry' ? { ...BASE, ...I.COLORS.orange } : k === 'water' || k === 'boulder' ? A.props.pal : pal)
+      inner = pixels(rows, 1, 1, k === 'carry' ? { ...BASE, ...I.COLORS.orange } : k === 'domino' ? A.pets.pal : k === 'boulder' ? A.props.pal : pal)
     }
     const sc = Math.min(size / w, size / h)
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${Math.round(w * sc)}" height="${Math.round(h * sc)}" shape-rendering="crispEdges"><style>${CSS}</style>${inner}</svg>`

@@ -101,7 +101,12 @@
       }
     })
     const r = picks[0] && I.BY_ID[picks[0]].rarity
-    $('sout').innerHTML = r && r < 4 ? `<span style="color:${rar(r + 1).color};font-weight:700">${rar(r + 1).name}</span>` : '?'
+    $('sout').innerHTML = r && r < 4
+      ? `<span style="font-size:11px;line-height:1.3;text-align:center"><b style="color:${rar(r).color}">${rar(r).name}</b><br>또는<br><b style="color:${rar(r + 1).color}">${rar(r + 1).name} ${I.ECON.synthUp[r]}%</b></span>`
+      : '?'
+    $('sout').onclick = () => {
+      if (r && r < 4) $('info').innerHTML = `<b>합성</b> · ${rar(r).name} 3개 → ${rar(r).name} ${100 - I.ECON.synthUp[r]}% / ${rar(r + 1).name} ${I.ECON.synthUp[r]}%`
+    }
     $('dosynth').disabled = picks.length !== 3
     const g = $('sgrid')
     g.innerHTML = ''
@@ -141,7 +146,7 @@
     out.classList.remove('burst')
     void out.offsetWidth
     out.classList.add('burst')
-    info(I.BY_ID[res.item.id], res.item.isNew ? 'NEW' : '')
+    info(I.BY_ID[res.item.id], (res.up ? '등급 업! ' : '') + (res.item.isNew ? 'NEW' : ''))
     setTimeout(synthRender, 1200)
   }
 

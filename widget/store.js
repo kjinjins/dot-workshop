@@ -117,10 +117,18 @@ function synth(ids) {
     save.inv[id] -= need[id]
     if (save.inv[id] <= 0) delete save.inv[id]
   }
-  const it = pickOf(r + 1)
+  // 같은 등급이 나오거나, 운이 좋으면 한 등급 위
+  const up = Math.random() * 100 < (ECON.synthUp[r] || 0)
+  const outR = up ? r + 1 : r
+  let p = pool(outR)
+  if (!up) {
+    const other = p.filter(x => !ids.includes(x.id)) // 같은 등급이면 넣은 것과 다른 걸로
+    if (other.length) p = other
+  }
+  const it = p[Math.floor(Math.random() * p.length)]
   const isNew = give(it.id)
   persist()
-  return { item: { id: it.id, rarity: it.rarity, isNew } }
+  return { item: { id: it.id, rarity: it.rarity, isNew }, up }
 }
 
 function equip(kind, id) {

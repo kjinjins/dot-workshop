@@ -45,7 +45,7 @@
     // 일하는 모습 (전부 기본 제공)
     { id: 'mode.carry', kind: 'mode', name: '상자 나르기', rarity: 1, base: true },
     { id: 'mode.papers', kind: 'mode', name: '서류 제출', rarity: 1, base: true },
-    { id: 'mode.water', kind: 'mode', name: '물 길어 나르기', rarity: 1, base: true },
+    { id: 'mode.domino', kind: 'mode', name: '도미노', rarity: 1, base: true },
     { id: 'mode.boulder', kind: 'mode', name: '바위 밀기', rarity: 1, base: true },
     // 몸 색
     { id: 'color.orange', kind: 'color', name: '기본 주황', rarity: 1, base: true },
@@ -107,6 +107,7 @@
     shopRates: [0, 45, 35, 15, 5], // 진열될 등급 확률(%)
     shopPrice: { 1: 150, 2: 450, 3: 1500, 4: 4000 },
     synthNeed: 3,
+    synthUp: { 1: 35, 2: 25, 3: 15 }, // 합성 때 한 등급 위가 나올 확률(%), 나머지는 같은 등급
   }
 
   const DEFAULT_EQUIP = {
