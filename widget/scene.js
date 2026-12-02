@@ -12,7 +12,7 @@
 
   const BASE = {
     b: '#C88860', B: '#905840', K: '#111111', p: '#E86888', y: '#F8C868', w: '#F4F4F4',
-    G: '#6E757E', h: '#C9CED4', d: '#D9D2C5', L: '#5CE07A', Y: '#FFE27A', P: '#F4F1E8', Q: '#B9B3A6',
+    G: '#6E757E', h: '#C9CED4', d: '#D9D2C5', L: '#5CE07A', Y: '#FFE27A', P: '#F4F1E8', Q: '#B9B3A6', g: '#9AA3AD',
   }
 
   const GEAR = ['....G....', '.G.GGG.G.', '..GGGGG..', '.GGG.GGG.', 'GGG.h.GGG', '.GGG.GGG.', '..GGGGG..', '.G.GGG.G.', '....G....']
@@ -339,34 +339,59 @@
   const DOMINO = ['XXXXX', 'XwwwX', 'XwXwX', 'XwwwX', 'XXXXX', 'XwwwX', 'XwXwX', 'XwwwX', 'XwwwX', 'XXXXX']
   const DOMINO_PAL = { X: '#2B2B33', w: '#F4F1E8' }
   function dominoWorking(c) {
-    const L = 12
-    const xs = [16, 27, 38, 49, 60, 71, 82, 93]
-    const walkEnd = 7.0
-    const cxAt = t => ((t - 0.4) / (walkEnd - 0.4)) * 100 // 클로드 위치 (0~100)
-    const catSpeed = 18.8
+    // 한 칸 걷기 1초 → 내려놓기 0.4초 → 놓고 앉음 0.4초 = 도미노 하나 1.8초, 8개
+    const D = S.DOMINO_C
+    const N = 8
+    const STEP = 11
+    const CYC = 1.8
+    const x0 = -2
+    const placeX = k => x0 + STEP * (k + 1) + 17 // 도미노가 놓이는 자리
+    const placeT = k => CYC * k + 1.4
+    const done = CYC * N // 14.4초에 다 세움
+    const endX = x0 + STEP * N
+    const catV = 9 // 고양이 속도: 처음엔 멀리, 점점 따라붙음
+    const catStart = 4
     const cat = A.pets.items[1]
     const cw = cat[0].length
+    const fallT = k => catStart + placeX(k) / catV
+    const lastFall = fallT(N - 1)
+    const shock0 = lastFall
+    const flee = shock0 + 1.2
+    const back0 = flee + 0.2
+    const L = back0 + 6.2
+    const backX = t => endX - ((t - back0) / (L - back0)) * (endX - x0)
+    const pickT = k => back0 + ((endX - (placeX(k) - 14)) / (endX - x0)) * (L - back0)
+    const pal = c.body
+    const at = (rows, x) => pixels(rows, x, GROUND - rows.length, pal)
     let inner = floor() + decorSvg(c)
-    xs.forEach(x => {
-      const place = 0.4 + ((x - 14) / 100) * (walkEnd - 0.4)
-      const fall = 2.0 + x / catSpeed
-      const pick = 8.4 + ((100 - x + 6) / 106) * 3.5
+    // 도미노들
+    for (let k = 0; k < N; k++) {
+      const x = placeX(k)
       const n = 'd' + uid++
       const p = v => ((v / L) * 100).toFixed(2)
-      const rot = `@keyframes ${n}{0%{transform:rotate(0)}${p(fall)}%{transform:rotate(0)}${p(fall + 0.25)}%{transform:rotate(78deg)}${p(fall + 0.33)}%{transform:rotate(70deg)}${p(fall + 0.4)}%{transform:rotate(76deg)}100%{transform:rotate(76deg)}}`
-      inner += vis(L, [[place, pick]], `<style>${rot}</style><g style="transform-box:fill-box;transform-origin:100% 100%;animation:${n} ${L}s linear infinite">${pixels(DOMINO, x, GROUND - DOMINO.length, DOMINO_PAL)}</g>`)
-    })
-    // 고양이: 2초부터 뒤따라옴 → 7.6초에 멈춰 앉음 → 8.4초에 왼쪽으로 도망
-    const catX = t => -cw + (t - 2.0) * catSpeed
-    const catArt = `<g class="bob" style="animation-duration:.3s">${pixels(cat, 0, GROUND - cat.length, A.pets.pal)}</g>`
-    inner += vis(L, [[2.0, 8.4]], mov(L, [[0, -cw - 4, 0], [2.0, -cw, 0], [7.6, catX(7.6), 0], [L, catX(7.6), 0]], catArt))
-    inner += vis(L, [[8.4, 10.2]], mov(L, [[0, catX(7.6), 0], [8.4, catX(7.6), 0], [10.2, -cw - 4, 0], [L, -cw - 4, 0]], `<g transform="translate(${cw},0) scale(-1,1)">${catArt}</g>`))
-    // 클로드: 세우며 오른쪽으로 → 뒤돌아 황당 → 주우며 왼쪽으로
-    inner += vis(L, [[0, 0.4]], pixels(S.WALK[0], 0, GROUND - S.WALK[0].length, c.body))
-    inner += vis(L, [[0.4, walkEnd]], mov(L, [[0, 0, 0], [0.4, 0, 0], [walkEnd, 100, 0], [L, 100, 0]], skin(c, flipbook(S.WALK, 0, 0.5, c.body), null)))
-    inner += vis(L, [[walkEnd, 8.4]], skin(c, flipbook(S.POINT, 96, 0.6, c.body), null))
-    inner += vis(L, [[8.4, L]], mov(L, [[0, 100, 0], [8.4, 100, 0], [L, 0, 0]], facingLeft(skin(c, flipbook(S.WALK, 0, 0.45, c.body), null))))
-    void cxAt
+      const f = fallT(k)
+      const rot = `@keyframes ${n}{0%{transform:rotate(0)}${p(f)}%{transform:rotate(0)}${p(f + 0.2)}%{transform:rotate(80deg)}${p(f + 0.28)}%{transform:rotate(70deg)}${p(f + 0.36)}%{transform:rotate(77deg)}100%{transform:rotate(77deg)}}`
+      inner += vis(L, [[placeT(k), Math.min(pickT(k), L)]], `<style>${rot}</style><g style="transform-box:fill-box;transform-origin:100% 100%;animation:${n} ${L}s linear infinite">${pixels(DOMINO, x, GROUND - DOMINO.length, DOMINO_PAL)}</g>`)
+    }
+    // 고양이
+    const catX = t => -cw + (t - catStart) * catV
+    const catArt = `<g class="bob" style="animation-duration:.35s">${pixels(cat, 0, GROUND - cat.length, A.pets.pal)}</g>`
+    inner += vis(L, [[catStart, flee]], mov(L, [[0, -cw - 4, 0], [catStart, -cw, 0], [lastFall, catX(lastFall), 0], [L, catX(lastFall), 0]], catArt))
+    inner += vis(L, [[flee, flee + 2.2]], mov(L, [[0, catX(lastFall), 0], [flee, catX(lastFall), 0], [flee + 2.2, -cw - 4, 0], [L, -cw - 4, 0]], `<g transform="translate(${cw},0) scale(-1,1)">${catArt}</g>`))
+    // 클로드: 걷기(들고) → 내려놓기 → 앉음, 8번
+    for (let k = 0; k < N; k++) {
+      const s0 = CYC * k
+      const xa = x0 + STEP * k
+      const xb = xa + STEP
+      inner += vis(L, [[s0, s0 + 1.0]], mov(L, [[0, xa, 0], [s0, xa, 0], [s0 + 1.0, xb, 0], [L, xb, 0]], skin(c, flipbook([D[0], D[1]], 0, 0.5, pal), null)))
+      inner += vis(L, [[s0 + 1.0, s0 + 1.4]], skin(c, at(D[2], xb), null))
+      inner += vis(L, [[s0 + 1.4, s0 + 1.8]], skin(c, at(D[3], xb), null))
+    }
+    // 다 세우고 뿌듯 → 고양이가 마지막을 쓰러뜨리면 깜짝 → 더미를 안고 주우며 돌아감
+    inner += vis(L, [[done, shock0]], skin(c, `<g class="bob">${at(D[4], endX - 2)}</g>`, null))
+    inner += vis(L, [[shock0, back0]], skin(c, at(D[5], endX - 2), null))
+    inner += vis(L, [[back0, L]], mov(L, [[0, endX, 0], [back0, endX, 0], [L, x0, 0]], skin(c, `<g class="bob">${at(D[7], 0)}</g>`, null)))
+    void backX
     return svg(inner, '', '클로드가 도미노를 세우는 중')
   }
 

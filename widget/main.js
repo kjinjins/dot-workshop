@@ -113,6 +113,17 @@ function create() {
   })
   win.setMenu(null)
   win.on('page-title-updated', e => e.preventDefault()) // 창 제목 글자가 안 뜨게
+  // 가게 창이 열린 채 다른 프로그램을 누르면(WM_ACTIVATEAPP) Windows가 위젯 위쪽에 하얀 제목 줄을 그려 버린다 → 그때마다 다시 그림
+  if (process.platform === 'win32') win.hookWindowMessage(0x001c, () => refreshWidget())
+  // 진단용: DW_MSGLOG 환경 변수가 있으면 창 신호를 기록
+  if (process.env.DW_MSGLOG && process.platform === 'win32') {
+    const names = { 0x0006: 'ACTIVATE', 0x0086: 'NCACTIVATE', 0x0085: 'NCPAINT', 0x001c: 'ACTIVATEAPP', 0x0083: 'NCCALCSIZE', 0x0014: 'ERASEBKGND', 0x031f: 'DWMNCRENDERINGCHANGED', 0x0047: 'WINDOWPOSCHANGED' }
+    for (const m of Object.keys(names)) {
+      win.hookWindowMessage(+m, (wp) => {
+        try { fs.appendFileSync(process.env.DW_MSGLOG, `${Date.now()} ${names[m]} ${wp ? wp.readInt32LE(0) : ''}\n`) } catch {}
+      })
+    }
+  }
   win.loadFile(path.join(__dirname, 'index.html'))
   win.webContents.on('did-finish-load', () => {
     win.webContents.setZoomFactor(config.scale)
@@ -225,12 +236,18 @@ function openShop(tab) {
 }
 
 // 가게 창이 닫힐 때 Windows가 위젯 위쪽에 하얀 줄을 남기는 일이 있어, 위젯을 한 번 숨겼다 다시 보여 깨끗이 다시 그린다
+let refreshing = false
 function refreshWidget() {
   if (!win || win.isDestroyed()) return
+  if (refreshing) return
+  refreshing = true
   setTimeout(() => {
+    const b = { x: config.x ?? win.getBounds().x, y: config.y ?? win.getBounds().y, ...size() }
     win.hide()
     setTimeout(() => {
       win.showInactive()
+      win.setBounds(b) // 다시 보일 때 크기·위치가 바뀌는 일이 있어 원래대로
+      refreshing = false
       win.setAlwaysOnTop(config.onTop)
       win.webContents.invalidate()
     }, 60)
