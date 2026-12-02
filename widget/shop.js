@@ -189,59 +189,35 @@
     g.appendChild(p)
   }
 
-  // ── 상점 ──
-  let shopPick = null
-  // 오늘의 특가
-  async function specialRender() {
-    const sp = await api.special()
-    const it = I.BY_ID[sp.id]
-    const r = rar(sp.rarity)
-    const mins = Math.max(0, Math.ceil((sp.endsAt - Date.now()) / 60000))
-    const left = mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : `${mins}분`
-    const el = $('special')
-    el.className = 'special' + (sp.bought ? ' sold' : '')
-    el.innerHTML = `<div class="sp-icon">${icon(sp.id, 52)}</div>` +
-      `<div class="sp-body"><span class="sp-tag">오늘의 특가</span>` +
-      `<div class="sp-name" style="color:${r.color}">${it.name}</div>` +
-      `<div class="sp-left">${sp.bought ? '오늘 구매 완료' : left + ' 뒤 새 특가'}</div></div>` +
-      `<button class="btn wood" id="spbuy" ${sp.bought ? 'disabled' : ''}>${sp.bought ? '구매 완료' : `<span class="price">${coinIco(13)}${sp.price.toLocaleString()}</span>`}</button>`
+  // ── 오늘의 상점: 날마다 4칸, 칸마다 하루 한 번 ──
+  async function shopRender() {
+    const { endsAt, offers } = await api.offers()
+    const mins = Math.max(0, Math.ceil((endsAt - Date.now()) / 60000))
+    $('shtimer').textContent = (mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : `${mins}분`) + ' 뒤 새 상품'
+    $('shtimer').onclick = () => { $('info').innerHTML = '<b>오늘의 상점</b> · 날마다 자정에 4칸이 새로 바뀌어요. 칸마다 하루 한 번 살 수 있어요' }
+    const box = $('offers')
+    box.innerHTML = ''
+    offers.forEach((o, i) => {
+      const it = I.BY_ID[o.id]
+      const r = rar(o.rarity)
+      const el = document.createElement('div')
+      el.className = `offer or${o.rarity}` + (o.bought ? ' sold' : '')
+      el.style.borderColor = r.color
+      el.innerHTML = `<div class="ofi">${icon(o.id, 56)}</div><div class="ofn" style="color:${r.color}">${it.name}</div>` +
+        `<div class="ofr">${r.name} · ${I.KINDS[it.kind]}${save.inv[o.id] ? ' · ' + save.inv[o.id] + '개 있음' : ''}</div>` +
+        `<button class="btn wood" ${o.bought ? 'disabled' : ''}>${o.bought ? '구매 완료' : `<span class="price">${coinIco(13)}${o.price.toLocaleString()}</span>`}</button>` +
+        (o.bought ? '<div class="soldtag">구매 완료</div>' : '')
+      el.querySelector('.ofi').onclick = () => info(it, save.inv[o.id] ? `${save.inv[o.id]}개 있음` : '아직 없음')
+      el.querySelector('button').onclick = async () => {
+        $('shmsg').textContent = ''
+        const res = await api.buyOffer(i)
+        if (res.error) $('shmsg').textContent = res.error
+        else $('shmsg').innerHTML = `<span style="color:#7be495">${it.name} 구매!</span>`
+        shopRender()
+      }
+      box.appendChild(el)
+    })
     paintUi()
-    el.querySelector('.sp-icon').onclick = () => info(it, `${r.name} · 하루에 한 번만 살 수 있어요`)
-    el.querySelector('.sp-left').onclick = () => info(it, '자정에 새 특가로 바뀌어요')
-    $('spbuy').onclick = async () => {
-      const res = await api.buySpecial()
-      if (res.error) $('shmsg').textContent = res.error
-      else $('shmsg').innerHTML = `<span style="color:#7be495">${it.name} 구매!</span>`
-      specialRender()
-    }
-  }
-
-  function shopRender() {
-    specialRender()
-    const g = $('shgrid')
-    g.innerHTML = ''
-    for (const it of I.LIST.filter(it => !it.base && I.ECON.shopPrice[it.rarity])) {
-      g.appendChild(card(it.id, {
-        price: I.ECON.shopPrice[it.rarity],
-        count: save.inv[it.id] || 0,
-        cls: shopPick === it.id ? 'sel' : '',
-        extra: save.inv[it.id] ? `${save.inv[it.id]}개 있음` : '아직 없음',
-        onClick: () => {
-          shopPick = it.id
-          shopRender()
-          info(it, save.inv[it.id] ? `${save.inv[it.id]}개 있음` : '아직 없음')
-        },
-      }))
-    }
-    $('buy').disabled = !shopPick
-    $('buy').innerHTML = shopPick ? `사기 <span class="price">${coinIco(13)}${I.ECON.shopPrice[I.BY_ID[shopPick].rarity]}</span>` : '사기'
-  }
-
-  async function doBuy() {
-    $('shmsg').textContent = ''
-    const res = await api.buy(shopPick)
-    if (res.error) $('shmsg').textContent = res.error
-    else $('shmsg').innerHTML = `<span style="color:#7be495">${I.BY_ID[res.item.id].name} 구매!</span>`
   }
 
   function render() {
@@ -270,7 +246,6 @@
     $('info').innerHTML = '<b>도감</b> · 모은 종류 / 전체 종류'
   }
   $('dosynth').onclick = doSynth
-  $('buy').onclick = doBuy
   paintUi()
 
   api.onSave(s => {

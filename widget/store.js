@@ -123,17 +123,6 @@ function synth(ids) {
   return { item: { id: it.id, rarity: it.rarity, isNew } }
 }
 
-function buy(id) {
-  const it = BY_ID[id]
-  const price = it && ECON.shopPrice[it.rarity]
-  if (!price || it.base) return { error: '팔지 않는 물건이에요' }
-  if (save.coins < price) return { error: '코인이 모자라요' }
-  save.coins -= price
-  const isNew = give(id)
-  persist()
-  return { item: { id, rarity: it.rarity, isNew } }
-}
-
 function equip(kind, id) {
   if (id !== null) {
     const it = BY_ID[id]
@@ -148,7 +137,7 @@ function equip(kind, id) {
 
 const get = () => save
 
-// ── 오늘의 특가: 날짜로 정해지는 영웅/전설 1개, 하루 한 번만 살 수 있음 ──
+// ── 오늘의 상점: 날짜로 정해지는 4칸, 칸마다 하루 한 번만 살 수 있음 ──
 function dayKey(d = new Date()) {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 }
@@ -161,25 +150,45 @@ function seeded(str) {
     return ((h ^= h >>> 16) >>> 0) / 4294967296
   }
 }
-function special() {
+function offers() {
   const key = dayKey()
-  const rnd = seeded('dot-workshop:' + key)
-  const r = rnd() < ECON.specialLegendChance ? 4 : 3
-  const p = pool(r)
-  const it = p[Math.floor(rnd() * p.length)]
+  const rnd = seeded('dot-workshop:shop:' + key)
+  const picked = []
+  for (let n = 0; n < ECON.shopSlots; n++) {
+    for (let tries = 0; tries < 20; tries++) {
+      let x = rnd() * 100
+      let r = 1
+      for (let k = 4; k >= 1; k--) {
+        if (x < ECON.shopRates[k]) { r = k; break }
+        x -= ECON.shopRates[k]
+      }
+      const p = pool(r)
+      const it = p[Math.floor(rnd() * p.length)]
+      if (!picked.some(o => o.id === it.id)) {
+        picked.push({ id: it.id, rarity: r, price: ECON.shopPrice[r] })
+        break
+      }
+    }
+  }
+  if (save.shopDay !== key) {
+    save.shopDay = key
+    save.shopBought = []
+  }
   const now = new Date()
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  return { id: it.id, rarity: r, price: ECON.specialPrice[r], bought: save.specialDay === key, endsAt: next.getTime() }
+  const endsAt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+  return { endsAt, offers: picked.map((o, i) => ({ ...o, bought: (save.shopBought || []).includes(i) })) }
 }
-function buySpecial() {
-  const sp = special()
-  if (sp.bought) return { error: '오늘은 이미 샀어요' }
-  if (save.coins < sp.price) return { error: '코인이 모자라요' }
-  save.coins -= sp.price
-  save.specialDay = dayKey()
-  const isNew = give(sp.id)
+function buyOffer(i) {
+  const { offers: list } = offers()
+  const o = list[i]
+  if (!o) return { error: '없는 상품' }
+  if (o.bought) return { error: '오늘은 이미 샀어요' }
+  if (save.coins < o.price) return { error: '코인이 모자라요' }
+  save.coins -= o.price
+  save.shopBought = [...(save.shopBought || []), i]
+  const isNew = give(o.id)
   persist()
-  return { item: { id: sp.id, rarity: sp.rarity, isNew } }
+  return { item: { id: o.id, rarity: o.rarity, isNew } }
 }
 
-module.exports = { get, work, pull, synth, buy, equip, flushNow, special, buySpecial }
+module.exports = { get, work, pull, synth, equip, flushNow, offers, buyOffer }

@@ -79,14 +79,21 @@
   .forge .out { border-style: solid; }
   .burst { animation: burst .6s ease-out; }
   @keyframes burst { 0% { transform: scale(.2); filter: brightness(3) } 100% { transform: none; filter: none } }
-  .special { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; margin-bottom: 6px;
-             background: linear-gradient(135deg, #3a2a10, #2a1f3a); border: 2px solid var(--gold); position: relative; }
-  .special .sp-icon { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.25); border-radius: 10px; cursor: pointer; }
-  .special .sp-body { flex: 1; min-width: 0; }
-  .special .sp-tag { font-size: 11px; font-weight: 800; color: #111; background: var(--gold); border-radius: 4px; padding: 1px 6px; display: inline-block; }
-  .special .sp-name { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
-  .special .sp-left { font-size: 11px; color: var(--muted); cursor: pointer; }
-  .special.sold { filter: grayscale(.8); opacity: .7; }
+  .shophead { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 2px 10px; }
+  .shophead b { font-size: 16px; }
+  .shophead span { font-size: 12px; color: var(--muted); cursor: pointer; }
+  .offers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .offer { position: relative; border-radius: 12px; padding: 8px 8px 8px; background: var(--panel); border: 2px solid var(--line);
+           display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; }
+  .offer .ofi { height: 60px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .offer .ofn { font-size: 14px; font-weight: 700; }
+  .offer .ofr { font-size: 11px; color: var(--muted); }
+  .offer .btn { width: 100%; }
+  .offer.or3 { background: linear-gradient(160deg, #2c2340, var(--panel)); }
+  .offer.or4 { background: linear-gradient(160deg, #3d2e10, var(--panel)); box-shadow: 0 0 12px rgba(255,194,61,.45); }
+  .offer.sold .ofi, .offer.sold .ofn { opacity: .35; }
+  .offer .soldtag { position: absolute; top: 24px; left: 50%; transform: translateX(-50%) rotate(-8deg); font-weight: 800; font-size: 13px;
+                    color: #fff; background: rgba(0,0,0,.6); padding: 3px 10px; border-radius: 6px; }
   h4 { margin: 14px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
 </style>
 </head>
@@ -130,10 +137,8 @@
       <div class="grid" id="bgrid"></div>
     </section>
     <section id="shop">
-      <div class="special" id="special"></div>
-      <h4>상시 판매</h4>
-      <div class="grid" id="shgrid"></div>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn wood" id="buy" disabled>사기</button></div>
+      <div class="shophead"><b>오늘의 상점</b><span id="shtimer"></span></div>
+      <div class="offers" id="offers"></div>
       <div class="msg" id="shmsg"></div>
     </section>
   </main>

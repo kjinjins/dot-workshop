@@ -238,14 +238,9 @@ ipcMain.handle('shop:synth', (_e, ids) => {
   changed(false)
   return r
 })
-ipcMain.handle('shop:special', () => store.special())
-ipcMain.handle('shop:buySpecial', () => {
-  const r = store.buySpecial()
-  changed(false)
-  return r
-})
-ipcMain.handle('shop:buy', (_e, id) => {
-  const r = store.buy(id)
+ipcMain.handle('shop:offers', () => store.offers())
+ipcMain.handle('shop:buyOffer', (_e, i) => {
+  const r = store.buyOffer(i)
   changed(false)
   return r
 })
