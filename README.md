@@ -25,16 +25,16 @@ Claude가 일한 만큼 코인이 쌓이고, 그 코인으로 뽑기·합성을 
 Claude Code에서:
 
 ```
-/plugin marketplace add OWNER/dot-workshop
+/plugin marketplace add kjinjins/dot-workshop
 /plugin install dot-workshop@dot-workshop
 ```
 
-(`OWNER`는 이 저장소를 올린 GitHub 아이디예요.) 설치한 뒤 새로 여는 모든 Claude 대화에서 작동해요.
+설치한 뒤 새로 여는 모든 Claude 대화에서 작동해요.
 
 ### 2. 바탕화면 위젯 설치 (Windows)
 
 1. [Node.js](https://nodejs.org)를 설치해요.
-2. 이 저장소를 받아요 (초록색 Code 버튼 → Download ZIP, 압축 풀기).
+2. 이 저장소를 받아요: https://github.com/kjinjins/dot-workshop (초록색 Code 버튼 → Download ZIP, 압축 풀기).
 3. `widget/install.cmd`를 한 번 실행해요.
 4. `widget/start.cmd`를 실행하면 오른쪽 아래에 위젯이 떠요.
 
