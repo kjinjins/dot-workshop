@@ -1,0 +1,262 @@
+// 도트 작업실 바탕화면 위젯.
+// Claude 세션(dot-workshop 모드)이 남기는 ~/.claude/dot-workshop/sessions/*.json 을 읽어 그림과 사용량 링을 그린다.
+const { app, BrowserWindow, ipcMain, Menu, screen } = require('electron')
+const fs = require('fs')
+const path = require('path')
+const store = require('./store')
+
+const BASE_W = 296
+const BASE_H = 176
+const ROOT = path.join(require('os').homedir(), '.claude', 'dot-workshop') // 모드가 상태를 남기는 곳
+const SESSIONS = path.join(ROOT, 'sessions')
+const CONFIG = path.join(ROOT, 'widget-config.json')
+const FRESH_MS = 3 * 60 * 1000 // 이보다 오래 소식 없는 세션은 일 안 하는 걸로
+const OLD_MS = 3 * 24 * 60 * 60 * 1000 // 이보다 오래된 파일은 지움
+
+// 개발용: 화면에 띄우지 않고 페이지를 PNG로 찍기
+//   electron . --dw-snap <html 파일> <out.png> <w> <h> <waitMs> [누를 선택자]
+const capIdx = process.argv.indexOf('--dw-snap')
+if (capIdx >= 0) {
+  const [url, out, w, h, wait, click] = process.argv.slice(capIdx + 1)
+  app.whenReady().then(async () => {
+    try {
+      const cw = new BrowserWindow({ show: false, width: +w, height: +h, transparent: true, frame: false })
+      await cw.loadFile(url)
+      if (click) {
+        await new Promise(r => setTimeout(r, 500))
+        await cw.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(click)}).click()`)
+      }
+      await new Promise(r => setTimeout(r, +wait))
+      fs.writeFileSync(out, (await cw.webContents.capturePage()).toPNG())
+    } catch (e) {
+      fs.writeFileSync(out + '.err', String(e.stack))
+    }
+    app.exit(0)
+  })
+} else if (!app.requestSingleInstanceLock()) app.quit()
+
+let win = null
+let config = { x: null, y: null, onTop: true, scale: 1 }
+try {
+  config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG, 'utf8')) }
+} catch {}
+const saveConfig = () => {
+  try {
+    fs.writeFileSync(CONFIG, JSON.stringify(config))
+  } catch {}
+}
+
+function readState() {
+  let working = false
+  let limits = []
+  let limitsAt = 0
+  let sessions = 0
+  const now = Date.now()
+  let files = []
+  try {
+    files = fs.readdirSync(SESSIONS).filter(f => f.endsWith('.json'))
+  } catch {}
+  for (const f of files) {
+    const full = path.join(SESSIONS, f)
+    try {
+      const s = JSON.parse(fs.readFileSync(full, 'utf8'))
+      const age = now - (s.updatedAt || 0)
+      if (age > OLD_MS) {
+        fs.unlinkSync(full)
+        continue
+      }
+      if (!s.ended && age < FRESH_MS) {
+        sessions++
+        if (s.working) working = true
+      }
+      if (Array.isArray(s.limits) && s.limits.length && s.updatedAt > limitsAt) {
+        limits = s.limits
+        limitsAt = s.updatedAt
+      }
+    } catch {}
+  }
+  return { working, limits, sessions }
+}
+
+function size() {
+  return { width: Math.round(BASE_W * config.scale), height: Math.round(BASE_H * config.scale) }
+}
+
+function create() {
+  const { width, height } = size()
+  const area = screen.getPrimaryDisplay().workArea
+  const x = config.x ?? area.x + area.width - width - 24
+  const y = config.y ?? area.y + area.height - height - 8
+  win = new BrowserWindow({
+    x, y, width, height,
+    title: ' ',
+    transparent: true,
+    backgroundColor: '#00000000',
+    frame: false,
+    thickFrame: false, // Windows가 위쪽에 하얀 제목 줄을 그리지 않게
+    roundedCorners: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    alwaysOnTop: config.onTop,
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  })
+  win.setMenu(null)
+  win.on('page-title-updated', e => e.preventDefault()) // 창 제목 글자가 안 뜨게
+  win.loadFile(path.join(__dirname, 'index.html'))
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(config.scale)
+    last = ''
+    push()
+    win.webContents.send('equip', store.get().eq)
+    win.showInactive()
+  })
+}
+
+let last = ''
+let working = false
+function push() {
+  if (!win) return
+  const s = readState()
+  working = s.working
+  const key = JSON.stringify(s)
+  if (key === last) return
+  last = key
+  win.webContents.send('state', s)
+}
+
+let dragOrigin = null
+ipcMain.on('drag-start', () => {
+  if (win) dragOrigin = win.getPosition()
+})
+ipcMain.on('drag-move', (_e, dx, dy) => {
+  if (!win || !dragOrigin) return
+  const { width, height } = size()
+  win.setBounds({ x: dragOrigin[0] + dx, y: dragOrigin[1] + dy, width, height })
+})
+ipcMain.on('drag-end', () => {
+  if (!win) return
+  const [x, y] = win.getPosition()
+  config.x = x
+  config.y = y
+  saveConfig()
+  dragOrigin = null
+})
+
+function setScale(s) {
+  config.scale = s
+  saveConfig()
+  const [x, y] = win.getPosition()
+  win.setBounds({ x, y, ...size() })
+  win.webContents.setZoomFactor(s)
+}
+
+ipcMain.on('menu', () => {
+  const login = app.getLoginItemSettings({ path: process.execPath, args: [__dirname] }).openAtLogin
+  Menu.buildFromTemplate([
+    { label: `코인 ${store.get().coins}`, enabled: false },
+    { label: '뽑기', click: () => openShop('gacha') },
+    { label: '합성', click: () => openShop('synth') },
+    { label: '가방 (꾸미기)', click: () => openShop('bag') },
+    { label: '상점', click: () => openShop('shop') },
+    { type: 'separator' },
+    { label: '항상 위에 두기', type: 'checkbox', checked: config.onTop, click: m => {
+      config.onTop = m.checked
+      win.setAlwaysOnTop(m.checked)
+      saveConfig()
+    } },
+    { label: '크기', submenu: [
+      { label: '작게', type: 'radio', checked: config.scale === 1, click: () => setScale(1) },
+      { label: '보통', type: 'radio', checked: config.scale === 1.4, click: () => setScale(1.4) },
+      { label: '크게', type: 'radio', checked: config.scale === 1.8, click: () => setScale(1.8) },
+    ] },
+    { label: '컴퓨터 켤 때 자동 실행', type: 'checkbox', checked: login, click: m => {
+      app.setLoginItemSettings({ openAtLogin: m.checked, path: process.execPath, args: [__dirname] })
+    } },
+    { type: 'separator' },
+    { label: '위젯 끄기', click: () => app.quit() },
+  ]).popup({ window: win })
+})
+
+// ── 가게 창 ──
+let shop = null
+function openShop(tab) {
+  if (shop && !shop.isDestroyed()) {
+    shop.webContents.send('tab', tab)
+    shop.show()
+    shop.focus()
+    return
+  }
+  shop = new BrowserWindow({
+    width: 460,
+    height: 560,
+    title: '클로드 작업실 가게',
+    backgroundColor: '#1B1E24',
+    autoHideMenuBar: true,
+    resizable: false,
+    maximizable: false,
+    alwaysOnTop: config.onTop,
+    show: false,
+    webPreferences: { preload: path.join(__dirname, 'shop-preload.js'), contextIsolation: true, nodeIntegration: false },
+  })
+  shop.setMenu(null)
+  shop.loadFile(path.join(__dirname, 'shop.html'), { query: { tab } })
+  shop.once('ready-to-show', () => {
+    shop.show()
+    shop.focus()
+  })
+  shop.on('closed', () => (shop = null))
+}
+
+function changed(equipChanged) {
+  const s = store.get()
+  if (shop && !shop.isDestroyed()) shop.webContents.send('save', s)
+  if (equipChanged && win) win.webContents.send('equip', s.eq)
+}
+
+ipcMain.handle('shop:get', () => store.get())
+ipcMain.handle('shop:pull', (_e, n) => {
+  const r = store.pull(n)
+  changed(false)
+  return r
+})
+ipcMain.handle('shop:synth', (_e, ids) => {
+  const r = store.synth(ids)
+  changed(false)
+  return r
+})
+ipcMain.handle('shop:buy', (_e, id) => {
+  const r = store.buy(id)
+  changed(false)
+  return r
+})
+ipcMain.handle('shop:equip', (_e, kind, id) => {
+  const r = store.equip(kind, id)
+  changed(true)
+  return r
+})
+
+// 클로드가 일하는 동안 코인 벌기
+setInterval(() => {
+  if (!working) return
+  const got = store.work(1000)
+  if (got > 0) {
+    if (win) win.webContents.send('coin', got)
+    changed(false)
+  }
+}, 1000)
+
+if (capIdx < 0) app.whenReady().then(() => {
+  fs.mkdirSync(SESSIONS, { recursive: true })
+  create()
+  setInterval(push, 1000)
+  if (process.argv.includes('--shop') || app.commandLine.hasSwitch('shop')) setTimeout(() => openShop('gacha'), 500) // 확인용: 켜자마자 가게 열기
+})
+app.on('before-quit', () => store.flushNow())
+app.on('window-all-closed', () => {
+  if (capIdx < 0) app.quit()
+})

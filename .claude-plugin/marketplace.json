@@ -1,0 +1,11 @@
+{
+  "name": "dot-workshop",
+  "owner": { "name": "dot-workshop" },
+  "plugins": [
+    {
+      "name": "dot-workshop",
+      "source": "./plugin",
+      "description": "Claude가 일하는 상태와 사용량을 바탕화면 도트 위젯에 알려 주는 모드"
+    }
+  ]
+}

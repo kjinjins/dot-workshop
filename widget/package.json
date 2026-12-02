@@ -1,0 +1,14 @@
+{
+  "name": "dot-workshop-widget",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "36.4.0"
+  },
+  "description": "Claude가 일하는 동안 바탕화면에서 도트 클로드가 일하는 위젯",
+  "scripts": {
+    "start": "electron ."
+  },
+  "license": "MIT"
+}

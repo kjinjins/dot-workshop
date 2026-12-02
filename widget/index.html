@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title> </title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+  body { font-family: "Segoe UI", "Malgun Gothic", sans-serif; cursor: default; }
+  #wrap { position: relative; width: 292px; padding-top: 30px; display: flex; flex-direction: column; align-items: center; }
+  #scene { width: 288px; height: 80px; line-height: 0; }
+  #scene svg { width: 288px; height: 80px; }
+  #rings { display: flex; gap: 18px; margin-top: 4px; }
+  .ring { position: relative; width: 44px; display: flex; flex-direction: column; align-items: center; }
+  .ring svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+  .ring .num { position: absolute; top: 0; left: 2px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+               font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 2px #000; }
+  .ring .lab { font-size: 11px; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000; margin-top: 1px; }
+  .track { stroke: rgba(0,0,0,.35); }
+  .bar { transition: stroke-dashoffset .6s ease, stroke .6s; }
+  #bubble { position: absolute; top: 0; left: 50%; transform: translateX(-50%); max-width: 220px; white-space: nowrap;
+            background: rgba(30,30,34,.92); color: #fff; font-size: 12px; padding: 5px 9px; border-radius: 8px;
+            opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #bubble.show { opacity: 1; }
+  #talk { position: absolute; top: 6px; left: 170px; background: #fff; color: #222; font-size: 12px; font-weight: 600;
+          padding: 3px 8px; border-radius: 10px; white-space: nowrap; opacity: 0; transform: translateY(4px);
+          transition: opacity .2s, transform .2s; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  #talk::after { content: ''; position: absolute; left: 10px; bottom: -5px; border: 5px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #talk.show { opacity: 1; transform: translateY(0); }
+  #coins { position: absolute; left: 0; top: 30px; width: 292px; height: 80px; pointer-events: none; }
+  .coin { position: absolute; top: 40px; font-size: 12px; font-weight: 700; color: #FFD54A; text-shadow: 0 0 2px #000, 0 1px 2px #000;
+          animation: coinUp 1.6s ease-out forwards; display: flex; align-items: center; gap: 3px; }
+  .coin i { width: 9px; height: 9px; border-radius: 50%; background: #FFD54A; box-shadow: inset -2px -2px 0 #D9A42A, 0 0 0 1px #8A5E10; }
+  @keyframes coinUp { 0% { opacity: 0; transform: translateY(6px) } 15% { opacity: 1 } 100% { opacity: 0; transform: translateY(-22px) } }
+  .shake svg { animation: shake .5s steps(2) infinite; }
+  @keyframes shake { 0% { transform: translate(0,0) } 50% { transform: translate(1px,-1px) } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bubble"></div>
+  <div id="scene"></div>
+  <div id="coins"></div>
+  <div id="rings">
+    <div class="ring" data-kind="five_hour">
+      <svg viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="16" fill="none" stroke-width="5"/>
+        <circle class="bar" cx="20" cy="20" r="16" fill="none" stroke-width="5" stroke-linecap="round"/></svg>
+      <div class="num">--</div><div class="lab">5시간</div>
+    </div>
+    <div class="ring" data-kind="seven_day">
+      <svg viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="16" fill="none" stroke-width="5"/>
+        <circle class="bar" cx="20" cy="20" r="16" fill="none" stroke-width="5" stroke-linecap="round"/></svg>
+      <div class="num">--</div><div class="lab">주간</div>
+    </div>
+  </div>
+</div>
+<script src="items.js"></script>
+<script src="sprites.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>
