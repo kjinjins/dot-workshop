@@ -103,6 +103,8 @@
     rates: [0, 60, 28, 10, 2], // 등급별 확률(%)
     pityLegend: 80, // 이만큼 뽑는 동안 전설이 없으면 다음은 전설
     shopPrice: { 1: 150, 2: 450 },
+    specialPrice: { 3: 1500, 4: 4000 }, // 오늘의 특가 (하루 1번, 날마다 바뀜)
+    specialLegendChance: 0.25,
     synthNeed: 3,
   }
 

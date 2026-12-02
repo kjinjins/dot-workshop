@@ -96,7 +96,12 @@ function create() {
     thickFrame: false, // Windows가 위쪽에 하얀 제목 줄을 그리지 않게
     focusable: false, // 눌러도 활성 창이 되지 않음 → 제목 줄이 다시 안 그려지고 다른 창 포커스도 안 뺏음
     roundedCorners: false,
-    resizable: false,
+    // resizable:false 인 투명 창은 Windows에서 제목 줄이 다시 그려지는 문제가 있어, 켜 두고 크기를 고정
+    resizable: true,
+    minWidth: width,
+    maxWidth: width,
+    minHeight: height,
+    maxHeight: height,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
@@ -152,7 +157,10 @@ function setScale(s) {
   config.scale = s
   saveConfig()
   const [x, y] = win.getPosition()
-  win.setBounds({ x, y, ...size() })
+  const sz = size()
+  win.setMinimumSize(sz.width, sz.height)
+  win.setMaximumSize(sz.width, sz.height)
+  win.setBounds({ x, y, ...sz })
   win.webContents.setZoomFactor(s)
 }
 
@@ -227,6 +235,12 @@ ipcMain.handle('shop:pull', (_e, n) => {
 })
 ipcMain.handle('shop:synth', (_e, ids) => {
   const r = store.synth(ids)
+  changed(false)
+  return r
+})
+ipcMain.handle('shop:special', () => store.special())
+ipcMain.handle('shop:buySpecial', () => {
+  const r = store.buySpecial()
   changed(false)
   return r
 })

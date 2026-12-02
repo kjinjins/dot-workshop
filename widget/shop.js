@@ -191,7 +191,33 @@
 
   // ── 상점 ──
   let shopPick = null
+  // 오늘의 특가
+  async function specialRender() {
+    const sp = await api.special()
+    const it = I.BY_ID[sp.id]
+    const r = rar(sp.rarity)
+    const mins = Math.max(0, Math.ceil((sp.endsAt - Date.now()) / 60000))
+    const left = mins >= 60 ? `${Math.floor(mins / 60)}시간 ${mins % 60}분` : `${mins}분`
+    const el = $('special')
+    el.className = 'special' + (sp.bought ? ' sold' : '')
+    el.innerHTML = `<div class="sp-icon">${icon(sp.id, 52)}</div>` +
+      `<div class="sp-body"><span class="sp-tag">오늘의 특가</span>` +
+      `<div class="sp-name" style="color:${r.color}">${it.name}</div>` +
+      `<div class="sp-left">${sp.bought ? '오늘 구매 완료' : left + ' 뒤 새 특가'}</div></div>` +
+      `<button class="btn wood" id="spbuy" ${sp.bought ? 'disabled' : ''}>${sp.bought ? '구매 완료' : `<span class="price">${coinIco(13)}${sp.price.toLocaleString()}</span>`}</button>`
+    paintUi()
+    el.querySelector('.sp-icon').onclick = () => info(it, `${r.name} · 하루에 한 번만 살 수 있어요`)
+    el.querySelector('.sp-left').onclick = () => info(it, '자정에 새 특가로 바뀌어요')
+    $('spbuy').onclick = async () => {
+      const res = await api.buySpecial()
+      if (res.error) $('shmsg').textContent = res.error
+      else $('shmsg').innerHTML = `<span style="color:#7be495">${it.name} 구매!</span>`
+      specialRender()
+    }
+  }
+
   function shopRender() {
+    specialRender()
     const g = $('shgrid')
     g.innerHTML = ''
     for (const it of I.LIST.filter(it => !it.base && I.ECON.shopPrice[it.rarity])) {

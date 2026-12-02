@@ -148,4 +148,38 @@ function equip(kind, id) {
 
 const get = () => save
 
-module.exports = { get, work, pull, synth, buy, equip, flushNow }
+// ── 오늘의 특가: 날짜로 정해지는 영웅/전설 1개, 하루 한 번만 살 수 있음 ──
+function dayKey(d = new Date()) {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+function seeded(str) {
+  let h = 2166136261
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619)
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507)
+    h = Math.imul(h ^ (h >>> 13), 3266489909)
+    return ((h ^= h >>> 16) >>> 0) / 4294967296
+  }
+}
+function special() {
+  const key = dayKey()
+  const rnd = seeded('dot-workshop:' + key)
+  const r = rnd() < ECON.specialLegendChance ? 4 : 3
+  const p = pool(r)
+  const it = p[Math.floor(rnd() * p.length)]
+  const now = new Date()
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return { id: it.id, rarity: r, price: ECON.specialPrice[r], bought: save.specialDay === key, endsAt: next.getTime() }
+}
+function buySpecial() {
+  const sp = special()
+  if (sp.bought) return { error: '오늘은 이미 샀어요' }
+  if (save.coins < sp.price) return { error: '코인이 모자라요' }
+  save.coins -= sp.price
+  save.specialDay = dayKey()
+  const isNew = give(sp.id)
+  persist()
+  return { item: { id: sp.id, rarity: sp.rarity, isNew } }
+}
+
+module.exports = { get, work, pull, synth, buy, equip, flushNow, special, buySpecial }
