@@ -31,7 +31,8 @@ Claude Code에서:
 /plugin install dot-workshop@dot-workshop
 ```
 
-설치한 뒤 새로 여는 모든 Claude 대화에서 작동해요.
+위젯은 이 모드가 없어도 모든 Claude Code 대화(이미 열려 있던 대화, 데스크톱 앱의 Code 대화 포함)의 기록을 보고 일하는지 알아채요.
+모드는 사용량 링(5시간·주간)에 필요해요. 설치 뒤 새로 여는 대화부터 사용량이 보여요.
 
 ### 2. 바탕화면 위젯 설치 (Windows)
 

@@ -75,7 +75,84 @@ function readState() {
       }
     } catch {}
   }
+  const t = transcripts(now)
+  if (t.working) working = true
+  sessions = Math.max(sessions, t.sessions)
   return { working, limits, sessions }
+}
+
+// 모드 없이도 모든 Claude Code 대화(이미 열려 있던 대화 포함)를 본다:
+// ~/.claude/projects/<폴더>/<대화>.jsonl 의 마지막 기록이 '답 끝'이 아니면 일하는 중
+const PROJECTS = path.join(require('os').homedir(), '.claude', 'projects')
+const TX_RECENT = 10 * 60 * 1000 // 이보다 오래 안 바뀐 대화는 멈춘 것으로
+const TX_LIVE = 15 * 1000 // 방금 쓰였으면 일하는 중
+const txCache = new Map() // 파일 → { mtime, size, busy }
+let txList = []
+let txListAt = 0
+function transcripts(now) {
+  if (now - txListAt > 5000) { // 목록은 5초마다만 다시 훑기
+    txListAt = now
+    txList = []
+    try {
+      for (const d of fs.readdirSync(PROJECTS, { withFileTypes: true })) {
+        if (!d.isDirectory()) continue
+        const dir = path.join(PROJECTS, d.name)
+        try {
+          for (const f of fs.readdirSync(dir)) if (f.endsWith('.jsonl')) txList.push(path.join(dir, f))
+        } catch {}
+      }
+    } catch {}
+  }
+  let working = false
+  let sessions = 0
+  for (const f of txList) {
+    let st
+    try { st = fs.statSync(f) } catch { continue }
+    const age = now - st.mtimeMs
+    if (age > TX_RECENT) { txCache.delete(f); continue }
+    sessions++
+    if (age < TX_LIVE) { working = true; continue }
+    let c = txCache.get(f)
+    if (!c || c.mtime !== st.mtimeMs || c.size !== st.size) {
+      c = { mtime: st.mtimeMs, size: st.size, busy: lastBusy(f, st.size) }
+      txCache.set(f, c)
+    }
+    if (c.busy) working = true
+  }
+  return { working, sessions }
+}
+
+// 파일 끝부분만 읽어 마지막 대화 기록이 '아직 일하는 중'인지
+function lastBusy(file, size) {
+  const len = Math.min(size, 256 * 1024)
+  let text = ''
+  try {
+    const fd = fs.openSync(file, 'r')
+    const buf = Buffer.alloc(len)
+    fs.readSync(fd, buf, 0, len, size - len)
+    fs.closeSync(fd)
+    text = buf.toString('utf8')
+  } catch { return false }
+  const lines = text.split('\n')
+  for (let i = lines.length - 1; i >= 1; i--) {
+    const l = lines[i]
+    if (!l.includes('"type":"user"') && !l.includes('"type":"assistant"')) continue
+    let j
+    try { j = JSON.parse(l) } catch { continue }
+    if (j.isSidechain) continue
+    if (j.type === 'assistant') {
+      const r = j.message && j.message.stop_reason
+      return r !== 'end_turn' && r !== 'stop_sequence' && r !== 'refusal'
+    }
+    if (j.type === 'user') {
+      if (j.isMeta || j.isCompactSummary) continue
+      const s = JSON.stringify(j.message && j.message.content) || ''
+      if (s.includes('Request interrupted by user')) return false
+      if (s.includes('<local-command') || s.includes('<command-name>')) return false
+      return true
+    }
+  }
+  return false
 }
 
 function size() {
