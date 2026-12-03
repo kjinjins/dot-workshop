@@ -22,28 +22,21 @@ Claude가 일한 만큼 코인이 쌓이고, 그 코인으로 뽑기·합성을 
 
 ## 설치
 
-### 1. Claude Code에 모드 설치
+Windows:
 
-Claude Code에서:
-
-```
-/plugin marketplace add kjinjins/dot-workshop
-/plugin install dot-workshop@dot-workshop
-```
-
-위젯은 이 모드가 없어도 모든 Claude Code 대화(이미 열려 있던 대화, 데스크톱 앱의 Code 대화 포함)의 기록을 보고 일하는지 알아채요.
-모드는 사용량 링(5시간·주간)에 필요해요. 설치 뒤 새로 여는 대화부터 사용량이 보여요.
-
-### 2. 바탕화면 위젯 설치 (Windows)
-
-1. [Node.js](https://nodejs.org)를 설치해요.
-2. 이 저장소를 받아요: https://github.com/kjinjins/dot-workshop (초록색 Code 버튼 → Download ZIP, 압축 풀기).
-3. `widget/install.cmd`를 한 번 실행해요.
-4. `widget/start.cmd`를 실행하면 오른쪽 아래에 위젯이 떠요.
+1. [Node.js](https://nodejs.org)를 설치해요 (초록색 버튼 → 받은 파일 실행 → 계속 다음).
+2. 이 저장소를 받아요: https://github.com/kjinjins/dot-workshop → 초록색 **Code** 버튼 → **Download ZIP** → 압축 풀기.
+3. `widget` 폴더의 `install.cmd`를 한 번 실행해요. 위젯 파일을 받고, Claude에 사용량 모드도 자동으로 등록해요.
+4. `widget` 폴더의 `start.cmd`를 실행하면 오른쪽 아래에 위젯이 떠요.
+5. Claude 앱을 한 번 껐다 켜면 5시간·주간 사용량 링도 보여요.
 
 컴퓨터를 켤 때마다 뜨게 하려면: 위젯 우클릭 → **컴퓨터 켤 때 자동 실행**.
 
-macOS·Linux는 `widget` 폴더에서 `npm install` 후 `npm start`.
+- 위젯은 모든 Claude Code 대화(이미 열려 있던 대화, 데스크톱 앱의 Code 대화 포함)의 기록을 보고 일하는지 알아채요.
+- 압축 푼 폴더는 지우거나 옮기지 마세요 (위젯과 모드가 그 폴더에 있어요). 옮겼다면 `install.cmd`를 다시 실행해요.
+- 터미널 Claude Code에서는 `/plugin marketplace add kjinjins/dot-workshop` → `/plugin install dot-workshop@dot-workshop`로도 모드를 넣을 수 있어요.
+
+macOS·Linux는 `widget` 폴더에서 `npm install`, `node setup-plugin.js`, `npm start`.
 
 ## 사용법
 
